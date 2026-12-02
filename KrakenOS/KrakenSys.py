@@ -443,6 +443,17 @@ class system():
                 self.AlphaPrecal.append(AP)
 
 
+    def __ReflectedAt(self, Glass, PrevN, CurrN, j):
+        """Whether a ray recorded at surface ``j`` goes on in the medium it came through: reflected by a mirror, or
+        totally reflected (its index kept where the surface's is another)."""
+        if Glass == 'MIRROR':
+            return True
+        try:
+            return (abs(float(CurrN) - float(PrevN)) <= 1e-12
+                    and abs(abs(float(self.N_Prec[int(j)])) - float(PrevN)) > 1e-9)
+        except (TypeError, ValueError, IndexError):
+            return False
+
     def __CollectData(self, ValToSav):
         """__CollectData.
 
@@ -471,7 +482,8 @@ class system():
 
         self.TOP = (self.TOP + (dist * PrevN))
         self.TOP_S.append(self.TOP)
-        self.ALPHA.append(alpha)
+        # the absorption of the medium the ray goes on in: a reflected ray's is the one it came through
+        self.ALPHA.append(self.ALPHA[-1] if self.__ReflectedAt(Glass, PrevN, CurrN, j) else alpha)
         self.S_LMN.append(SurfNorm)
         self.LMN.append(ImpVec)
         self.R_LMN.append(ResVec)
@@ -496,13 +508,13 @@ class system():
         self.TS.append(Ts)
         if ((RayTraceType == 0) or (RayTraceType == 1)):
 
+            # what the medium before the surface lets through, and what the surface sends on: a mirror's
+            # reflectance stood in both, and a mirror kept R**2 of the light
+            IT = np.exp(((- self.ALPHA[-2]) * dist))
+            self.BULK_TRANS.append(IT)
             if (Glass == 'MIRROR'):
                 self.tt = ((1.0 * (Rp + Rs)) / 2.0)
-                self.BULK_TRANS.append(self.tt)
-            if (Glass != 'MIRROR'):
-                IT = np.exp(((- self.ALPHA[-2]) * dist))
-
-                self.BULK_TRANS.append(IT)
+            else:
                 self.tt = (Tp + Ts) / 2.0
         else:
             self.tt = 1.0
